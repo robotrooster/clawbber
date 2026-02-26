@@ -77,6 +77,36 @@
         opacity: 0.6;
       }
       .hidden { display: none; }
+      input[type="text"] {
+        width: 100%;
+        padding: 10px 12px;
+        background: #222;
+        border: 1px solid #333;
+        border-radius: 8px;
+        color: #eee;
+        font-size: 15px;
+        margin-bottom: 8px;
+      }
+      .preset-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 0;
+        border-bottom: 1px solid #222;
+      }
+      .preset-info { flex: 1; min-width: 0; }
+      .preset-name { font-size: 14px; display: block; }
+      .preset-prompt { font-size: 11px; opacity: 0.4; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .preset-del {
+        width: 28px; height: 28px;
+        background: #333; color: #aaa;
+        border: none; border-radius: 6px;
+        font-size: 16px; cursor: pointer;
+        flex-shrink: 0; padding: 0;
+      }
+      .btn-row { display: flex; gap: 8px; }
+      .btn-row button { flex: 1; }
+      .btn-secondary { background: #333; color: #eee; }
       select {
         width: 100%;
         padding: 10px 12px;
@@ -128,6 +158,22 @@
       </div>
 
       <button id="btn-save">Save</button>
+    </div>
+
+    <div class="card">
+      <h2>Quick Presets</h2>
+      <p class="help">Scroll down on glasses when idle to see these. Tap to send.</p>
+      <div id="presets-list"></div>
+      <div style="margin-top: 12px;">
+        <label for="new-preset-name">Name</label>
+        <input type="text" id="new-preset-name" placeholder="e.g. Weather" />
+        <label for="new-preset-prompt">Prompt</label>
+        <input type="text" id="new-preset-prompt" placeholder="e.g. What's the weather like today?" />
+        <div class="btn-row">
+          <button id="btn-add-preset">Add Preset</button>
+          <button id="btn-reset-presets" class="btn-secondary">Reset Defaults</button>
+        </div>
+      </div>
     </div>
 
     <div class="card">

@@ -24,7 +24,7 @@ import { initAudio, startRecording, stopRecording, processAudioEvent } from './a
 import { clearResponse } from './pagination';
 import { initDisplay, createHUD, rebuildHUD, showPresetList, showChoicesList, render } from './display';
 import { getCurrentAgent } from './agents';
-import { presets } from './presets';
+import { getPresets, setPresets, DEFAULT_PRESETS, type Preset } from './presets';
 import { sendPrompt, clearHistory, setProvider, isProviderReady, type ProviderType } from './provider';
 import { createOpenAIProvider } from './openai-provider';
 import { createAnthropicProvider } from './anthropic-provider';
@@ -242,6 +242,92 @@ async function loadSavedConfig(): Promise<void> {
   });
 }
 
+// ── Presets UI ───────────────────────────────────────────────
+
+function renderPresetsUI(): void {
+  const container = document.getElementById('presets-list');
+  if (!container) return;
+
+  container.innerHTML = '';
+  const currentPresets = getPresets();
+
+  currentPresets.forEach((preset, i) => {
+    const row = document.createElement('div');
+    row.className = 'preset-row';
+    row.innerHTML = `
+      <div class="preset-info">
+        <span class="preset-name">${escapeHtml(preset.name)}</span>
+        <span class="preset-prompt">${escapeHtml(preset.prompt)}</span>
+      </div>
+      <button class="preset-del" data-idx="${i}">&times;</button>
+    `;
+    container.appendChild(row);
+  });
+
+  // Delete buttons
+  container.querySelectorAll('.preset-del').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const idx = parseInt((btn as HTMLElement).dataset.idx || '0', 10);
+      const updated = getPresets().filter((_, j) => j !== idx);
+      setPresets(updated);
+      await savePresets();
+      renderPresetsUI();
+    });
+  });
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+async function savePresets(): Promise<void> {
+  await setStorage('clawbber_presets', JSON.stringify(getPresets()));
+  log(`Presets saved (${getPresets().length})`);
+}
+
+async function loadPresets(): Promise<void> {
+  const stored = await getStorage('clawbber_presets');
+  if (stored) {
+    try {
+      const parsed = JSON.parse(stored) as Preset[];
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        setPresets(parsed);
+      }
+    } catch {}
+  }
+  renderPresetsUI();
+}
+
+function setupPresetsUI(): void {
+  const btnAdd = document.getElementById('btn-add-preset') as HTMLButtonElement;
+  const btnReset = document.getElementById('btn-reset-presets') as HTMLButtonElement;
+
+  if (btnAdd) {
+    btnAdd.addEventListener('click', async () => {
+      const nameEl = document.getElementById('new-preset-name') as HTMLInputElement;
+      const promptEl = document.getElementById('new-preset-prompt') as HTMLInputElement;
+      const name = nameEl?.value.trim();
+      const prompt = promptEl?.value.trim();
+      if (!name || !prompt) return;
+
+      const updated = [...getPresets(), { name, prompt }];
+      setPresets(updated);
+      await savePresets();
+      renderPresetsUI();
+      if (nameEl) nameEl.value = '';
+      if (promptEl) promptEl.value = '';
+    });
+  }
+
+  if (btnReset) {
+    btnReset.addEventListener('click', async () => {
+      setPresets([...DEFAULT_PRESETS]);
+      await savePresets();
+      renderPresetsUI();
+    });
+  }
+}
+
 // ── Helpers ───────────────────────────────────────────────────
 
 function canRecord(): boolean {
@@ -333,7 +419,7 @@ function handleScroll(direction: 'up' | 'down'): void {
       else prevPage();
     } else if (state.hudMode === 'idle' && direction === 'down' && isProviderReady()) {
       setState({ screen: 'presets' });
-      showPresetList(presets);
+      showPresetList(getPresets());
     }
   }
 }
@@ -353,10 +439,11 @@ function handleListSelect(itemIndex: number | undefined, itemName: string | unde
   };
 
   if (screen === 'presets') {
-    const idx = resolveIndex(presets);
-    log(`PRESET ${idx}: ${itemName ?? presets[idx]?.name}`);
-    if (idx >= 0 && idx < presets.length) {
-      const preset = presets[idx];
+    const currentPresets = getPresets();
+    const idx = resolveIndex(currentPresets);
+    log(`PRESET ${idx}: ${itemName ?? currentPresets[idx]?.name}`);
+    if (idx >= 0 && idx < currentPresets.length) {
+      const preset = currentPresets[idx];
       clearResponse();
       setState({ hudMode: 'thinking', screen: 'hud', statusMessage: 'Thinking...' });
       rebuildHUD();
@@ -430,6 +517,7 @@ function handleEvent(event: EvenHubEvent): void {
 
 async function main(): Promise<void> {
   setupPhoneUI();
+  setupPresetsUI();
   log('Starting Clawbber...');
 
   try {
@@ -441,6 +529,7 @@ async function main(): Promise<void> {
     initDisplay(bridge);
 
     await loadSavedConfig();
+    await loadPresets();
     log('Config loaded');
 
     await createHUD();
