@@ -20,11 +20,6 @@ const OPENCLAW_TOKEN = process.env.OPENCLAW_TOKEN || '';
 const STATIC_DIR = process.env.STATIC_DIR;
 
 function main(): void {
-  if (!OPENCLAW_URL) {
-    console.error('OPENCLAW_URL not set. Add it to .env or environment.');
-    process.exit(1);
-  }
-
   startServer(PORT, OPENCLAW_URL, OPENCLAW_TOKEN, STATIC_DIR);
 
   const shutdown = () => {
@@ -40,7 +35,8 @@ function main(): void {
 |                  Clawbber Proxy Server                    |
 +----------------------------------------------------------+
   Port:        ${PORT}
-  OpenClaw:    ${OPENCLAW_URL}
+  Anthropic:   Proxied (key from client)
+  OpenClaw:    ${OPENCLAW_URL || 'Not configured'}
   Auth:        ${OPENCLAW_TOKEN ? 'Set' : 'None'}
 +----------------------------------------------------------+
   `);

@@ -1,9 +1,8 @@
 /**
- * OpenClaw provider — calls /v1/chat/completions.
+ * OpenClaw provider — calls /v1/chat/completions via same-origin proxy.
  *
- * When a proxyUrl is provided, requests go through the Clawbber proxy server
- * (which adds auth and avoids CORS issues). Without a proxyUrl, falls back to
- * same-origin /v1/ (for dev mode or when served from the proxy).
+ * All requests go to same-origin /v1/ — the Clawbber proxy server handles
+ * forwarding to OpenClaw with auth. This avoids CORS issues in the WebView.
  */
 
 import { setState } from './state';
@@ -17,10 +16,7 @@ import {
   parseSSEStream,
 } from './provider';
 
-export function createOpenClawProvider(proxyUrl?: string, token?: string): ChatProvider {
-  // Normalize: strip trailing slash
-  const baseUrl = proxyUrl ? proxyUrl.replace(/\/+$/, '') : '';
-
+export function createOpenClawProvider(): ChatProvider {
   return {
     name: 'OpenClaw',
 
@@ -31,18 +27,12 @@ export function createOpenClawProvider(proxyUrl?: string, token?: string): ChatP
       setState({ hudMode: 'streaming', isStreaming: true, statusMessage: '' });
 
       try {
-        const url = `${baseUrl}/v1/chat/completions`;
-        const headers: Record<string, string> = {
-          'Content-Type': 'application/json',
-          'x-openclaw-agent-id': agent.id === 'general' ? 'main' : agent.id,
-        };
-        if (token) {
-          headers['Authorization'] = `Bearer ${token}`;
-        }
-
-        const res = await fetch(url, {
+        const res = await fetch('/v1/chat/completions', {
           method: 'POST',
-          headers,
+          headers: {
+            'Content-Type': 'application/json',
+            'x-openclaw-agent-id': agent.id === 'general' ? 'main' : agent.id,
+          },
           body: JSON.stringify({
             model: 'openclaw',
             messages,

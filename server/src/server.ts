@@ -1,5 +1,10 @@
 /**
- * HTTP server: serves static files + proxies /v1/* to OpenClaw.
+ * HTTP server: serves static files + proxies API requests.
+ *
+ * Routes:
+ *   /v1/*         → OpenClaw (auth from env)
+ *   /anthropic/*  → api.anthropic.com (API key from client header)
+ *   /*            → static files from dist/
  */
 
 import { createServer, request as httpRequest, type IncomingMessage, type ServerResponse } from 'http';
@@ -19,18 +24,27 @@ const MIME_TYPES: Record<string, string> = {
   '.ico': 'image/x-icon',
 };
 
+const ANTHROPIC_TARGET = new URL('https://api.anthropic.com');
+
 let httpServer: ReturnType<typeof createServer> | null = null;
 
 export function startServer(port: number, openclawUrl: string, openclawToken: string, staticDir?: string): void {
   const distDir = staticDir || findDistDir();
-  const parsedTarget = new URL(openclawUrl);
+  const parsedTarget = openclawUrl ? new URL(openclawUrl) : null;
 
   httpServer = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     const urlPath = req.url?.split('?')[0] || '/';
 
     // Proxy /v1/* to OpenClaw
-    if (urlPath.startsWith('/v1/')) {
-      proxyToOpenClaw(req, res, parsedTarget, openclawToken);
+    if (urlPath.startsWith('/v1/') && parsedTarget) {
+      proxyRequest(req, res, parsedTarget, req.url || '/', { authorization: `Bearer ${openclawToken}` });
+      return;
+    }
+
+    // Proxy /anthropic/* to api.anthropic.com (strip /anthropic prefix)
+    if (urlPath.startsWith('/anthropic/')) {
+      const targetPath = req.url!.replace(/^\/anthropic/, '');
+      proxyRequest(req, res, ANTHROPIC_TARGET, targetPath, {});
       return;
     }
 
@@ -67,21 +81,31 @@ export function startServer(port: number, openclawUrl: string, openclawToken: st
   });
 }
 
-function proxyToOpenClaw(req: IncomingMessage, res: ServerResponse, target: URL, token: string): void {
-  const targetPath = req.url || '/';
+/**
+ * Generic reverse proxy. Forwards the request to `target`, optionally
+ * overriding or injecting headers via `extraHeaders`.
+ */
+function proxyRequest(
+  req: IncomingMessage,
+  res: ServerResponse,
+  target: URL,
+  targetPath: string,
+  extraHeaders: Record<string, string>,
+): void {
   const isHttps = target.protocol === 'https:';
   const requester = isHttps ? httpsRequest : httpRequest;
 
-  // Forward headers, replacing host and adding auth
+  // Forward headers, replacing host
   const headers: Record<string, string | string[] | undefined> = {};
   for (const [key, val] of Object.entries(req.headers)) {
-    // Skip hop-by-hop headers
-    if (['host', 'connection', 'authorization'].includes(key.toLowerCase())) continue;
+    if (['host', 'connection'].includes(key.toLowerCase())) continue;
     headers[key] = val;
   }
   headers['host'] = target.host;
-  if (token) {
-    headers['authorization'] = `Bearer ${token}`;
+
+  // Apply extra headers (override existing)
+  for (const [key, val] of Object.entries(extraHeaders)) {
+    if (val) headers[key] = val;
   }
 
   const proxyReq = requester(

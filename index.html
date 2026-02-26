@@ -101,6 +101,7 @@
       <label for="provider-select">Provider</label>
       <select id="provider-select">
         <option value="openai">OpenAI (direct, no server needed)</option>
+        <option value="anthropic">Anthropic / Claude (needs proxy server)</option>
         <option value="openclaw">OpenClaw (needs proxy server)</option>
       </select>
 
@@ -110,13 +111,20 @@
         <p class="help" id="key-help">Used for both AI chat (GPT-4o) and voice input (Whisper).</p>
       </div>
 
-      <div id="openclaw-fields" style="display:none">
-        <label for="openclaw-url">Server URL</label>
-        <input type="password" id="openclaw-url" placeholder="https://your-server.example.com" />
+      <div id="anthropic-fields" style="display:none">
+        <label for="anthropic-key">Anthropic API Key</label>
+        <input type="password" id="anthropic-key" placeholder="sk-ant-..." />
+        <p class="help">Used for Claude Sonnet chat. Requires the proxy server (no CORS on Anthropic API).</p>
+      </div>
 
-        <label for="openclaw-token">Token / Passcode</label>
-        <input type="password" id="openclaw-token" placeholder="your-token" />
-        <p class="help">Requires the Clawbber proxy server. See README for setup.</p>
+      <div id="openclaw-fields" style="display:none">
+        <p class="help">OpenClaw URL and token are configured on the proxy server. Just select and save.</p>
+      </div>
+
+      <div id="voice-fields" style="display:none">
+        <label for="voice-key">OpenAI Key (for voice input)</label>
+        <input type="password" id="voice-key" placeholder="sk-..." />
+        <p class="help">Optional — needed for Whisper voice input. Presets work without it.</p>
       </div>
 
       <button id="btn-save">Save</button>

@@ -6,6 +6,7 @@
  *
  * Supports multiple AI providers:
  * - OpenAI Direct (no server needed, uses gpt-4o)
+ * - Anthropic / Claude (needs proxy server, uses claude-sonnet-4-6)
  * - OpenClaw (needs proxy server)
  */
 
@@ -26,6 +27,7 @@ import { getCurrentAgent } from './agents';
 import { presets } from './presets';
 import { sendPrompt, clearHistory, setProvider, isProviderReady, type ProviderType } from './provider';
 import { createOpenAIProvider } from './openai-provider';
+import { createAnthropicProvider } from './anthropic-provider';
 import { createOpenClawProvider } from './openclaw';
 import { setWhisperKey, isWhisperReady } from './whisper';
 
@@ -76,7 +78,12 @@ function updatePhoneUI(): void {
 
   const agentEl = document.getElementById('agent-text');
   if (agentEl) {
-    let agentLine = `Provider: ${state.providerType === 'openai' ? 'OpenAI' : 'OpenClaw'}`;
+    const providerNames: Record<ProviderType, string> = {
+      openai: 'OpenAI',
+      anthropic: 'Anthropic',
+      openclaw: 'OpenClaw',
+    };
+    let agentLine = `Provider: ${providerNames[state.providerType] || state.providerType}`;
     if (state.hudMode !== 'idle') {
       agentLine += ` | ${state.hudMode}`;
     }
@@ -105,47 +112,70 @@ async function setStorage(key: string, value: string): Promise<void> {
 
 function updateFieldVisibility(): void {
   const providerSelect = document.getElementById('provider-select') as HTMLSelectElement;
+  const openaiFields = document.getElementById('openai-fields');
+  const anthropicFields = document.getElementById('anthropic-fields');
   const openclawFields = document.getElementById('openclaw-fields');
-  const keyHelp = document.getElementById('key-help');
+  const voiceFields = document.getElementById('voice-fields');
 
   if (!providerSelect) return;
 
-  const isOpenAI = providerSelect.value === 'openai';
-  if (openclawFields) openclawFields.style.display = isOpenAI ? 'none' : 'block';
-  if (keyHelp) keyHelp.textContent = isOpenAI
-    ? 'Used for both AI chat (GPT-4o) and voice input (Whisper).'
-    : 'Optional — only needed for voice input (Whisper).';
+  const provider = providerSelect.value;
+  // OpenAI: show OpenAI key (used for both chat + voice), hide everything else
+  if (openaiFields) openaiFields.style.display = provider === 'openai' ? 'block' : 'none';
+  // Anthropic: show Anthropic key + optional voice key
+  if (anthropicFields) anthropicFields.style.display = provider === 'anthropic' ? 'block' : 'none';
+  // OpenClaw: show info
+  if (openclawFields) openclawFields.style.display = provider === 'openclaw' ? 'block' : 'none';
+  // Voice key: show for non-OpenAI providers (they need a separate OpenAI key for Whisper)
+  if (voiceFields) voiceFields.style.display = provider !== 'openai' ? 'block' : 'none';
 }
 
-function applyConfig(providerType: ProviderType, openaiKey: string, openclawUrl?: string, openclawToken?: string): void {
+interface Config {
+  providerType: ProviderType;
+  openaiKey: string;
+  anthropicKey: string;
+  voiceKey: string;
+}
+
+function applyConfig(cfg: Config): void {
   clearHistory();
 
-  if (providerType === 'openai') {
-    if (openaiKey) {
-      setProvider(createOpenAIProvider(openaiKey));
-      setWhisperKey(openaiKey); // same key for voice
-      setState({ connection: 'ready', providerType: 'openai', lastError: null });
-      log(`Provider: OpenAI Direct`);
-    } else {
-      setState({ connection: 'unconfigured', providerType: 'openai' });
-    }
-  } else {
-    if (openclawUrl) {
-      setProvider(createOpenClawProvider(openclawUrl, openclawToken));
-      setState({ connection: 'ready', providerType: 'openclaw', lastError: null });
-      log(`Provider: OpenClaw`);
-    } else {
-      // Fallback: same-origin proxy (legacy/dev mode)
+  switch (cfg.providerType) {
+    case 'openai':
+      if (cfg.openaiKey) {
+        setProvider(createOpenAIProvider(cfg.openaiKey));
+        setWhisperKey(cfg.openaiKey); // same key for voice
+        setState({ connection: 'ready', providerType: 'openai', lastError: null });
+        log('Provider: OpenAI Direct');
+      } else {
+        setState({ connection: 'unconfigured', providerType: 'openai' });
+      }
+      return;
+
+    case 'anthropic':
+      if (cfg.anthropicKey) {
+        setProvider(createAnthropicProvider(cfg.anthropicKey));
+        setState({ connection: 'ready', providerType: 'anthropic', lastError: null });
+        log('Provider: Anthropic (Claude)');
+      } else {
+        setState({ connection: 'unconfigured', providerType: 'anthropic' });
+      }
+      break;
+
+    case 'openclaw':
       setProvider(createOpenClawProvider());
       setState({ connection: 'ready', providerType: 'openclaw', lastError: null });
-      log(`Provider: OpenClaw (proxy)`);
-    }
-    if (openaiKey) {
-      setWhisperKey(openaiKey); // voice still needs OpenAI key
-    }
-    if (!isWhisperReady()) {
-      log('No OpenAI key — voice disabled, presets still work');
-    }
+      log('Provider: OpenClaw (proxy)');
+      break;
+  }
+
+  // For non-OpenAI providers, voice needs a separate OpenAI key
+  const whisperKey = cfg.voiceKey || cfg.openaiKey;
+  if (whisperKey) {
+    setWhisperKey(whisperKey);
+  }
+  if (!isWhisperReady()) {
+    log('No OpenAI key — voice disabled, presets still work');
   }
 }
 
@@ -160,46 +190,56 @@ function setupPhoneUI(): void {
 
   btnSave.addEventListener('click', async () => {
     const providerType = providerSelect.value as ProviderType;
-    const openaiKeyInput = document.getElementById('openai-key') as HTMLInputElement;
-    const openclawUrlInput = document.getElementById('openclaw-url') as HTMLInputElement;
-    const openclawTokenInput = document.getElementById('openclaw-token') as HTMLInputElement;
-    const openaiKey = openaiKeyInput?.value.trim() || '';
-    const openclawUrl = openclawUrlInput?.value.trim() || '';
-    const openclawToken = openclawTokenInput?.value.trim() || '';
+    const openaiKey = (document.getElementById('openai-key') as HTMLInputElement)?.value.trim() || '';
+    const anthropicKey = (document.getElementById('anthropic-key') as HTMLInputElement)?.value.trim() || '';
+    const voiceKey = (document.getElementById('voice-key') as HTMLInputElement)?.value.trim() || '';
 
     await setStorage('clawbber_provider', providerType);
     if (openaiKey) await setStorage('clawbber_openai_key', openaiKey);
-    if (openclawUrl) await setStorage('clawbber_openclaw_url', openclawUrl);
-    if (openclawToken) await setStorage('clawbber_openclaw_token', openclawToken);
+    if (anthropicKey) await setStorage('clawbber_anthropic_key', anthropicKey);
+    if (voiceKey) await setStorage('clawbber_voice_key', voiceKey);
 
-    applyConfig(providerType, openaiKey, openclawUrl, openclawToken);
+    applyConfig({ providerType, openaiKey, anthropicKey, voiceKey });
     log('Config saved');
   });
 }
 
 async function loadSavedConfig(): Promise<void> {
-  const [providerType, openaiKey, openclawUrl, openclawToken] = await Promise.all([
+  const [providerType, openaiKey, anthropicKey, voiceKey] = await Promise.all([
     getStorage('clawbber_provider'),
     getStorage('clawbber_openai_key'),
-    getStorage('clawbber_openclaw_url'),
-    getStorage('clawbber_openclaw_token'),
+    getStorage('clawbber_anthropic_key'),
+    getStorage('clawbber_voice_key'),
   ]);
 
-  const pt = (providerType === 'openclaw' ? 'openclaw' : 'openai') as ProviderType;
+  const validTypes: ProviderType[] = ['openai', 'anthropic', 'openclaw'];
+  const pt = validTypes.includes(providerType as ProviderType)
+    ? (providerType as ProviderType)
+    : 'openai';
 
   // Populate phone UI
   const providerSelect = document.getElementById('provider-select') as HTMLSelectElement;
-  const openaiKeyInput = document.getElementById('openai-key') as HTMLInputElement;
-  const openclawUrlInput = document.getElementById('openclaw-url') as HTMLInputElement;
-  const openclawTokenInput = document.getElementById('openclaw-token') as HTMLInputElement;
-
   if (providerSelect) providerSelect.value = pt;
-  if (openaiKey && openaiKeyInput) openaiKeyInput.value = openaiKey;
-  if (openclawUrl && openclawUrlInput) openclawUrlInput.value = openclawUrl;
-  if (openclawToken && openclawTokenInput) openclawTokenInput.value = openclawToken;
+  if (openaiKey) {
+    const el = document.getElementById('openai-key') as HTMLInputElement;
+    if (el) el.value = openaiKey;
+  }
+  if (anthropicKey) {
+    const el = document.getElementById('anthropic-key') as HTMLInputElement;
+    if (el) el.value = anthropicKey;
+  }
+  if (voiceKey) {
+    const el = document.getElementById('voice-key') as HTMLInputElement;
+    if (el) el.value = voiceKey;
+  }
   updateFieldVisibility();
 
-  applyConfig(pt, openaiKey || '', openclawUrl || '', openclawToken || '');
+  applyConfig({
+    providerType: pt,
+    openaiKey: openaiKey || '',
+    anthropicKey: anthropicKey || '',
+    voiceKey: voiceKey || '',
+  });
 }
 
 // ── Helpers ───────────────────────────────────────────────────

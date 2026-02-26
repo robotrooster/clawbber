@@ -12,7 +12,7 @@ import type { Agent } from './agents';
 
 // ── Types ─────────────────────────────────────────────────────
 
-export type ProviderType = 'openai' | 'openclaw';
+export type ProviderType = 'openai' | 'anthropic' | 'openclaw';
 
 export interface ChatProvider {
   readonly name: string;
