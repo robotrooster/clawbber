@@ -134,6 +134,8 @@ interface Config {
   providerType: ProviderType;
   openaiKey: string;
   anthropicKey: string;
+  openclawUrl: string;
+  openclawToken: string;
   voiceKey: string;
 }
 
@@ -163,9 +165,13 @@ function applyConfig(cfg: Config): void {
       break;
 
     case 'openclaw':
-      setProvider(createOpenClawProvider());
-      setState({ connection: 'ready', providerType: 'openclaw', lastError: null });
-      log('Provider: OpenClaw (proxy)');
+      if (cfg.openclawUrl) {
+        setProvider(createOpenClawProvider(cfg.openclawUrl, cfg.openclawToken));
+        setState({ connection: 'ready', providerType: 'openclaw', lastError: null });
+        log('Provider: OpenClaw');
+      } else {
+        setState({ connection: 'unconfigured', providerType: 'openclaw' });
+      }
       break;
   }
 
@@ -192,23 +198,29 @@ function setupPhoneUI(): void {
     const providerType = providerSelect.value as ProviderType;
     const openaiKey = (document.getElementById('openai-key') as HTMLInputElement)?.value.trim() || '';
     const anthropicKey = (document.getElementById('anthropic-key') as HTMLInputElement)?.value.trim() || '';
+    const openclawUrl = (document.getElementById('openclaw-url') as HTMLInputElement)?.value.trim() || '';
+    const openclawToken = (document.getElementById('openclaw-token') as HTMLInputElement)?.value.trim() || '';
     const voiceKey = (document.getElementById('voice-key') as HTMLInputElement)?.value.trim() || '';
 
     await setStorage('clawbber_provider', providerType);
     if (openaiKey) await setStorage('clawbber_openai_key', openaiKey);
     if (anthropicKey) await setStorage('clawbber_anthropic_key', anthropicKey);
+    if (openclawUrl) await setStorage('clawbber_openclaw_url', openclawUrl);
+    if (openclawToken) await setStorage('clawbber_openclaw_token', openclawToken);
     if (voiceKey) await setStorage('clawbber_voice_key', voiceKey);
 
-    applyConfig({ providerType, openaiKey, anthropicKey, voiceKey });
+    applyConfig({ providerType, openaiKey, anthropicKey, openclawUrl, openclawToken, voiceKey });
     log('Config saved');
   });
 }
 
 async function loadSavedConfig(): Promise<void> {
-  const [providerType, openaiKey, anthropicKey, voiceKey] = await Promise.all([
+  const [providerType, openaiKey, anthropicKey, openclawUrl, openclawToken, voiceKey] = await Promise.all([
     getStorage('clawbber_provider'),
     getStorage('clawbber_openai_key'),
     getStorage('clawbber_anthropic_key'),
+    getStorage('clawbber_openclaw_url'),
+    getStorage('clawbber_openclaw_token'),
     getStorage('clawbber_voice_key'),
   ]);
 
@@ -220,17 +232,19 @@ async function loadSavedConfig(): Promise<void> {
   // Populate phone UI
   const providerSelect = document.getElementById('provider-select') as HTMLSelectElement;
   if (providerSelect) providerSelect.value = pt;
-  if (openaiKey) {
-    const el = document.getElementById('openai-key') as HTMLInputElement;
-    if (el) el.value = openaiKey;
-  }
-  if (anthropicKey) {
-    const el = document.getElementById('anthropic-key') as HTMLInputElement;
-    if (el) el.value = anthropicKey;
-  }
-  if (voiceKey) {
-    const el = document.getElementById('voice-key') as HTMLInputElement;
-    if (el) el.value = voiceKey;
+
+  const fields: [string | null, string][] = [
+    [openaiKey, 'openai-key'],
+    [anthropicKey, 'anthropic-key'],
+    [openclawUrl, 'openclaw-url'],
+    [openclawToken, 'openclaw-token'],
+    [voiceKey, 'voice-key'],
+  ];
+  for (const [val, id] of fields) {
+    if (val) {
+      const el = document.getElementById(id) as HTMLInputElement;
+      if (el) el.value = val;
+    }
   }
   updateFieldVisibility();
 
@@ -238,6 +252,8 @@ async function loadSavedConfig(): Promise<void> {
     providerType: pt,
     openaiKey: openaiKey || '',
     anthropicKey: anthropicKey || '',
+    openclawUrl: openclawUrl || '',
+    openclawToken: openclawToken || '',
     voiceKey: voiceKey || '',
   });
 }

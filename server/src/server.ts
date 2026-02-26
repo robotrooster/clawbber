@@ -1,10 +1,12 @@
 /**
- * HTTP server: serves static files + proxies API requests.
+ * Clawbber proxy server — zero-config CORS proxy + static file server.
  *
  * Routes:
- *   /v1/*         → OpenClaw (auth from env)
- *   /anthropic/*  → api.anthropic.com (API key from client header)
- *   /*            → static files from dist/
+ *   /proxy/*  → forwards to URL specified in X-Target-URL header
+ *              (strips /proxy prefix, passes through all other headers)
+ *   /*        → static files from dist/
+ *
+ * No .env needed. All API config comes from the client (phone settings).
  */
 
 import { createServer, request as httpRequest, type IncomingMessage, type ServerResponse } from 'http';
@@ -24,27 +26,17 @@ const MIME_TYPES: Record<string, string> = {
   '.ico': 'image/x-icon',
 };
 
-const ANTHROPIC_TARGET = new URL('https://api.anthropic.com');
-
 let httpServer: ReturnType<typeof createServer> | null = null;
 
-export function startServer(port: number, openclawUrl: string, openclawToken: string, staticDir?: string): void {
+export function startServer(port: number, staticDir?: string): void {
   const distDir = staticDir || findDistDir();
-  const parsedTarget = openclawUrl ? new URL(openclawUrl) : null;
 
   httpServer = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     const urlPath = req.url?.split('?')[0] || '/';
 
-    // Proxy /v1/* to OpenClaw
-    if (urlPath.startsWith('/v1/') && parsedTarget) {
-      proxyRequest(req, res, parsedTarget, req.url || '/', { authorization: `Bearer ${openclawToken}` });
-      return;
-    }
-
-    // Proxy /anthropic/* to api.anthropic.com (strip /anthropic prefix)
-    if (urlPath.startsWith('/anthropic/')) {
-      const targetPath = req.url!.replace(/^\/anthropic/, '');
-      proxyRequest(req, res, ANTHROPIC_TARGET, targetPath, {});
+    // CORS proxy: /proxy/* → target URL from header
+    if (urlPath.startsWith('/proxy/')) {
+      handleProxy(req, res);
       return;
     }
 
@@ -76,37 +68,43 @@ export function startServer(port: number, openclawUrl: string, openclawToken: st
   });
 
   httpServer.listen(port, '0.0.0.0', () => {
-    console.log(`Listening on port ${port}`);
+    console.log(`Clawbber proxy listening on http://0.0.0.0:${port}`);
     if (distDir) console.log(`Serving frontend from: ${distDir}`);
+    console.log('All API config comes from client — no .env needed.');
   });
 }
 
-/**
- * Generic reverse proxy. Forwards the request to `target`, optionally
- * overriding or injecting headers via `extraHeaders`.
- */
-function proxyRequest(
-  req: IncomingMessage,
-  res: ServerResponse,
-  target: URL,
-  targetPath: string,
-  extraHeaders: Record<string, string>,
-): void {
+function handleProxy(req: IncomingMessage, res: ServerResponse): void {
+  const targetUrl = req.headers['x-target-url'] as string | undefined;
+  if (!targetUrl) {
+    res.writeHead(400, { 'Content-Type': 'text/plain' });
+    res.end('Missing X-Target-URL header');
+    return;
+  }
+
+  let target: URL;
+  try {
+    target = new URL(targetUrl);
+  } catch {
+    res.writeHead(400, { 'Content-Type': 'text/plain' });
+    res.end('Invalid X-Target-URL');
+    return;
+  }
+
+  // Build the path: strip /proxy, keep the rest
+  const targetPath = req.url!.replace(/^\/proxy/, '') || '/';
+
   const isHttps = target.protocol === 'https:';
   const requester = isHttps ? httpsRequest : httpRequest;
 
-  // Forward headers, replacing host
+  // Forward headers, skip proxy-specific and hop-by-hop
   const headers: Record<string, string | string[] | undefined> = {};
   for (const [key, val] of Object.entries(req.headers)) {
-    if (['host', 'connection'].includes(key.toLowerCase())) continue;
+    const lower = key.toLowerCase();
+    if (['host', 'connection', 'x-target-url'].includes(lower)) continue;
     headers[key] = val;
   }
   headers['host'] = target.host;
-
-  // Apply extra headers (override existing)
-  for (const [key, val] of Object.entries(extraHeaders)) {
-    if (val) headers[key] = val;
-  }
 
   const proxyReq = requester(
     {

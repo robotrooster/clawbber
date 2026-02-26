@@ -144,11 +144,15 @@
       <div id="anthropic-fields" style="display:none">
         <label for="anthropic-key">Anthropic API Key</label>
         <input type="password" id="anthropic-key" placeholder="sk-ant-..." />
-        <p class="help">Used for Claude Sonnet chat. Requires the proxy server (no CORS on Anthropic API).</p>
+        <p class="help">Used for Claude Sonnet chat. Requires the proxy server (just run <code>npm start</code> in server/).</p>
       </div>
 
       <div id="openclaw-fields" style="display:none">
-        <p class="help">OpenClaw URL and token are configured on the proxy server. Just select and save.</p>
+        <label for="openclaw-url">Server URL</label>
+        <input type="text" id="openclaw-url" placeholder="https://your-openclaw-server.example.com" />
+        <label for="openclaw-token">Token / Passcode</label>
+        <input type="password" id="openclaw-token" placeholder="your-token" />
+        <p class="help">Requires the Clawbber proxy server (just run <code>npm start</code> in server/).</p>
       </div>
 
       <div id="voice-fields" style="display:none">

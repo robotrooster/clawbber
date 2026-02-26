@@ -1,26 +1,20 @@
 /**
- * Clawbber Server — static files + reverse proxy to OpenClaw.
+ * Clawbber Proxy Server — zero config.
  *
- * Serves the Clawbber frontend and proxies /v1/* to your OpenClaw instance,
- * so everything is same-origin (no CORS issues from the WebView).
+ * Just run `npm start`. All API configuration (keys, URLs, tokens)
+ * is entered on the phone settings page — nothing to configure here.
  *
- * Environment variables:
- * - PORT: Server port (default: 3848)
- * - OPENCLAW_URL: OpenClaw base URL (e.g. http://localhost:18789)
- * - OPENCLAW_TOKEN: Bearer token for OpenClaw auth
- * - STATIC_DIR: Path to built frontend (auto-detected if omitted)
+ * Optional: PORT env var (default: 3848)
  */
 
 import 'dotenv/config';
 import { startServer, stopServer } from './server.js';
 
 const PORT = parseInt(process.env.PORT || '3848', 10);
-const OPENCLAW_URL = process.env.OPENCLAW_URL || '';
-const OPENCLAW_TOKEN = process.env.OPENCLAW_TOKEN || '';
 const STATIC_DIR = process.env.STATIC_DIR;
 
 function main(): void {
-  startServer(PORT, OPENCLAW_URL, OPENCLAW_TOKEN, STATIC_DIR);
+  startServer(PORT, STATIC_DIR);
 
   const shutdown = () => {
     console.log('\nShutting down...');
@@ -29,17 +23,6 @@ function main(): void {
   };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
-
-  console.log(`
-+----------------------------------------------------------+
-|                  Clawbber Proxy Server                    |
-+----------------------------------------------------------+
-  Port:        ${PORT}
-  Anthropic:   Proxied (key from client)
-  OpenClaw:    ${OPENCLAW_URL || 'Not configured'}
-  Auth:        ${OPENCLAW_TOKEN ? 'Set' : 'None'}
-+----------------------------------------------------------+
-  `);
 }
 
 main();

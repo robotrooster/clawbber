@@ -12,9 +12,8 @@ export default defineConfig({
   server: {
     host: true,
     proxy: {
-      // Dev mode: proxy to local clawbber server
-      '/v1': 'http://localhost:3848',
-      '/anthropic': 'http://localhost:3848',
+      // Dev mode: forward /proxy to local clawbber server
+      '/proxy': 'http://localhost:3848',
     },
   },
   build: {

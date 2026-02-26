@@ -40,10 +40,11 @@ export function createAnthropicProvider(apiKey: string): ChatProvider {
       setState({ hudMode: 'streaming', isStreaming: true, statusMessage: '' });
 
       try {
-        const res = await fetch('/anthropic/v1/messages', {
+        const res = await fetch('/proxy/v1/messages', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
+            'X-Target-URL': 'https://api.anthropic.com',
             'x-api-key': apiKey,
             'anthropic-version': '2023-06-01',
           },
