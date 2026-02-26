@@ -74,10 +74,24 @@ export function startServer(port: number, staticDir?: string): void {
   });
 }
 
+const CORS_HEADERS: Record<string, string> = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers': '*',
+  'Access-Control-Expose-Headers': '*',
+};
+
 function handleProxy(req: IncomingMessage, res: ServerResponse): void {
+  // Handle CORS preflight
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, CORS_HEADERS);
+    res.end();
+    return;
+  }
+
   const targetUrl = req.headers['x-target-url'] as string | undefined;
   if (!targetUrl) {
-    res.writeHead(400, { 'Content-Type': 'text/plain' });
+    res.writeHead(400, { 'Content-Type': 'text/plain', ...CORS_HEADERS });
     res.end('Missing X-Target-URL header');
     return;
   }
@@ -86,7 +100,7 @@ function handleProxy(req: IncomingMessage, res: ServerResponse): void {
   try {
     target = new URL(targetUrl);
   } catch {
-    res.writeHead(400, { 'Content-Type': 'text/plain' });
+    res.writeHead(400, { 'Content-Type': 'text/plain', ...CORS_HEADERS });
     res.end('Invalid X-Target-URL');
     return;
   }
@@ -115,7 +129,9 @@ function handleProxy(req: IncomingMessage, res: ServerResponse): void {
       headers,
     },
     (proxyRes) => {
-      res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
+      // Merge CORS headers into the upstream response
+      const responseHeaders = { ...proxyRes.headers, ...CORS_HEADERS };
+      res.writeHead(proxyRes.statusCode || 502, responseHeaders);
       proxyRes.pipe(res);
     }
   );
@@ -123,7 +139,7 @@ function handleProxy(req: IncomingMessage, res: ServerResponse): void {
   proxyReq.on('error', (e) => {
     console.error('Proxy error:', e.message);
     if (!res.headersSent) {
-      res.writeHead(502, { 'Content-Type': 'text/plain' });
+      res.writeHead(502, { 'Content-Type': 'text/plain', ...CORS_HEADERS });
     }
     res.end(`Proxy error: ${e.message}`);
   });

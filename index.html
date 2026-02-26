@@ -23,6 +23,11 @@
         margin-bottom: 12px;
       }
       .card h2 { font-size: 15px; margin-bottom: 12px; }
+      .collapsible { cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+      .collapsible::after { content: '\25B6'; font-size: 11px; opacity: 0.4; transition: transform 0.2s; }
+      .collapsible.open::after { transform: rotate(90deg); }
+      .collapsible-body { display: none; }
+      .collapsible-body.open { display: block; }
       label { font-size: 13px; opacity: 0.7; display: block; margin-bottom: 4px; }
       input[type="password"] {
         width: 100%;
@@ -127,11 +132,12 @@
     <p class="subtitle">AI HUD for G2 Glasses</p>
 
     <div class="card">
-      <h2>AI Provider</h2>
-      <label for="provider-select">Provider</label>
+      <h2 class="collapsible" id="provider-toggle">AI Provider</h2>
+      <div class="collapsible-body" id="provider-body">
+      <label for="provider-select" style="margin-top: 12px;">Provider</label>
       <select id="provider-select">
         <option value="openai">OpenAI (direct, no server needed)</option>
-        <option value="anthropic">Anthropic / Claude (needs proxy server)</option>
+        <option value="anthropic">Anthropic / Claude (direct, no server needed)</option>
         <option value="openclaw">OpenClaw (needs proxy server)</option>
       </select>
 
@@ -144,7 +150,7 @@
       <div id="anthropic-fields" style="display:none">
         <label for="anthropic-key">Anthropic API Key</label>
         <input type="password" id="anthropic-key" placeholder="sk-ant-..." />
-        <p class="help">Used for Claude Sonnet chat. Requires the proxy server (just run <code>npm start</code> in server/).</p>
+        <p class="help">Used for Claude Sonnet chat. Direct API calls, no server needed.</p>
       </div>
 
       <div id="openclaw-fields" style="display:none">
@@ -162,20 +168,23 @@
       </div>
 
       <button id="btn-save">Save</button>
+      </div>
     </div>
 
     <div class="card">
-      <h2>Quick Presets</h2>
-      <p class="help">Scroll down on glasses when idle to see these. Tap to send.</p>
-      <div id="presets-list"></div>
-      <div style="margin-top: 12px;">
-        <label for="new-preset-name">Name</label>
-        <input type="text" id="new-preset-name" placeholder="e.g. Weather" />
-        <label for="new-preset-prompt">Prompt</label>
-        <input type="text" id="new-preset-prompt" placeholder="e.g. What's the weather like today?" />
-        <div class="btn-row">
-          <button id="btn-add-preset">Add Preset</button>
-          <button id="btn-reset-presets" class="btn-secondary">Reset Defaults</button>
+      <h2 class="collapsible" id="presets-toggle">Quick Presets</h2>
+      <div class="collapsible-body" id="presets-body">
+        <p class="help" style="margin-top: 12px;">Scroll down on glasses when idle to see these. Tap to send.</p>
+        <div id="presets-list"></div>
+        <div style="margin-top: 12px;">
+          <label for="new-preset-name">Name</label>
+          <input type="text" id="new-preset-name" placeholder="e.g. Weather" />
+          <label for="new-preset-prompt">Prompt</label>
+          <input type="text" id="new-preset-prompt" placeholder="e.g. What's the weather like today?" />
+          <div class="btn-row">
+            <button id="btn-add-preset">Add Preset</button>
+            <button id="btn-reset-presets" class="btn-secondary">Reset Defaults</button>
+          </div>
         </div>
       </div>
     </div>

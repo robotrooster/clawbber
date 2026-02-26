@@ -186,6 +186,15 @@ function applyConfig(cfg: Config): void {
 }
 
 function setupPhoneUI(): void {
+  const providerToggle = document.getElementById('provider-toggle');
+  const providerBody = document.getElementById('provider-body');
+  if (providerToggle && providerBody) {
+    providerToggle.addEventListener('click', () => {
+      providerToggle.classList.toggle('open');
+      providerBody.classList.toggle('open');
+    });
+  }
+
   const providerSelect = document.getElementById('provider-select') as HTMLSelectElement;
   const btnSave = document.getElementById('btn-save') as HTMLButtonElement;
 
@@ -315,6 +324,15 @@ async function loadPresets(): Promise<void> {
 }
 
 function setupPresetsUI(): void {
+  const toggle = document.getElementById('presets-toggle');
+  const body = document.getElementById('presets-body');
+  if (toggle && body) {
+    toggle.addEventListener('click', () => {
+      toggle.classList.toggle('open');
+      body.classList.toggle('open');
+    });
+  }
+
   const btnAdd = document.getElementById('btn-add-preset') as HTMLButtonElement;
   const btnReset = document.getElementById('btn-reset-presets') as HTMLButtonElement;
 

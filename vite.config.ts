@@ -11,17 +11,18 @@ export default defineConfig({
   },
   server: {
     host: true,
+    cors: { origin: '*' },
     proxy: {
       // Dev mode: forward /proxy to local clawbber server
-      '/proxy': 'http://localhost:3848',
+      '/proxy': {
+        target: 'http://localhost:3848',
+        changeOrigin: true,
+      },
     },
   },
   build: {
     rollupOptions: {
-      input: {
-        main: 'index.html',
-        settings: 'settings.html',
-      },
+      input: 'index.html',
     },
   },
 });

@@ -9,9 +9,7 @@
     "build": "tsc",
     "start": "node dist/index.js"
   },
-  "dependencies": {
-    "dotenv": "^16.4.5"
-  },
+  "dependencies": {},
   "devDependencies": {
     "@types/node": "^22.10.7",
     "tsx": "^4.19.2",

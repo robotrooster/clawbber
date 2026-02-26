@@ -7,14 +7,12 @@
  * Optional: PORT env var (default: 3848)
  */
 
-import 'dotenv/config';
 import { startServer, stopServer } from './server.js';
 
 const PORT = parseInt(process.env.PORT || '3848', 10);
-const STATIC_DIR = process.env.STATIC_DIR;
 
 function main(): void {
-  startServer(PORT, STATIC_DIR);
+  startServer(PORT);
 
   const shutdown = () => {
     console.log('\nShutting down...');

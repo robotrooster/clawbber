@@ -1,9 +1,8 @@
 /**
- * Anthropic Claude provider — calls /anthropic/v1/messages via proxy server.
+ * Anthropic Claude provider — calls api.anthropic.com directly.
  *
- * The WebView can't call api.anthropic.com directly (no CORS), so requests
- * go through the Clawbber proxy which forwards them. The API key is sent
- * in the x-api-key header and passed through by the proxy.
+ * Uses the `anthropic-dangerous-direct-browser-access` header to enable
+ * CORS, so no proxy server is needed (same as OpenAI).
  *
  * Uses Claude Sonnet 4.6 by default.
  */
@@ -40,13 +39,13 @@ export function createAnthropicProvider(apiKey: string): ChatProvider {
       setState({ hudMode: 'streaming', isStreaming: true, statusMessage: '' });
 
       try {
-        const res = await fetch('/proxy/v1/messages', {
+        const res = await fetch('https://api.anthropic.com/v1/messages', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-Target-URL': 'https://api.anthropic.com',
             'x-api-key': apiKey,
             'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-direct-browser-access': 'true',
           },
           body: JSON.stringify({
             model: MODEL,

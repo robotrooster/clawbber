@@ -8,26 +8,25 @@ Talk to AI through your glasses. Tap to record, get streamed responses paginated
 
 - **Voice input** — Tap to record, tap to send. Transcribed via OpenAI Whisper.
 - **Streamed AI responses** — Text streams in real-time, auto-paginated for the 576x288 display.
-- **Quick presets** — Scroll down for pre-built prompts (weather, headlines, translate, etc.)
+- **Quick presets** — Scroll down for pre-built prompts (weather, headlines, translate, etc.). Configurable from the phone.
 - **Multiple choice** — AI can present options as a scrollable list you tap to select.
 - **Three AI providers:**
   - **OpenAI** — Direct API calls, no server needed. Uses GPT-4o.
-  - **Anthropic** — Claude Sonnet via lightweight proxy server.
-  - **OpenClaw** — Self-hosted AI via proxy server.
-- **Configurable presets** — Add, remove, and customize quick prompts from the phone UI.
+  - **Anthropic** — Direct API calls, no server needed. Uses Claude Sonnet.
+  - **OpenClaw** — Self-hosted AI via lightweight proxy server.
 
-## Quick Start (OpenAI)
+## Quick Start
 
-No server required. Just an OpenAI API key.
+No server required for OpenAI or Anthropic. Just an API key.
 
 ```bash
-git clone https://github.com/your-user/clawbber.git
+git clone https://github.com/AugmentOS-Community/clawbber.git
 cd clawbber
 npm install
 npm run build
 ```
 
-Then host the `dist/` folder on any web server and open the URL from the Even App. On the phone settings page, select **OpenAI**, enter your API key, and tap **Save**.
+Host the `dist/` folder on any web server and open the URL from the Even App. On the phone, tap **AI Provider** to expand settings, choose your provider, enter your API key, and tap **Save**.
 
 ### Development
 
@@ -41,9 +40,9 @@ Open the URL shown in the Even App, or use the simulator:
 npm run sim     # Build + open in evenhub-simulator
 ```
 
-## Setup (Anthropic / OpenClaw)
+## Setup (OpenClaw)
 
-Anthropic and OpenClaw need a lightweight proxy server because their APIs don't support CORS (required by the G2 WebView). The proxy is zero-config — no `.env` file needed. All API keys and URLs are entered on the phone settings page.
+OpenClaw requires a lightweight proxy server because its API doesn't support browser CORS. The proxy is zero-config — all settings are entered on the phone.
 
 ```bash
 # 1. Build the frontend
@@ -55,11 +54,9 @@ npm install
 npm start
 ```
 
-That's it. The server serves the built frontend on port 3848 and forwards API requests to whatever URL the client specifies. Point the Even App to `http://your-machine:3848`.
+The server serves the built frontend on port 3848 and forwards API requests. Point the Even App to `http://your-machine:3848`.
 
-On the phone settings page:
-- **Anthropic** — Enter your Anthropic API key. Uses Claude Sonnet.
-- **OpenClaw** — Enter your OpenClaw server URL and token/passcode.
+On the phone settings page, select **OpenClaw**, enter your server URL and token/passcode, and tap **Save**.
 
 ## Gestures
 
@@ -90,10 +87,9 @@ Three text containers updated independently via `textContainerUpgrade` for flick
 
 ```
 clawbber/
-├── index.html              Phone UI (provider config, status, log)
-├── settings.html           Settings page (React, even-realities-ui)
+├── index.html              Phone UI (provider config, presets, status, log)
 ├── app.json                G2 app manifest
-├── vite.config.ts          Build config with dev proxy
+├── vite.config.ts          Build config
 ├── src/
 │   ├── main.ts             Bridge init, event loop, phone UI
 │   ├── state.ts            Centralized state store with pub/sub
@@ -101,18 +97,17 @@ clawbber/
 │   ├── pagination.ts       Streaming text pagination + choices detection
 │   ├── provider.ts         AI provider abstraction, SSE parser
 │   ├── openai-provider.ts  Direct OpenAI (GPT-4o)
-│   ├── anthropic-provider.ts  Anthropic Claude (via proxy)
+│   ├── anthropic-provider.ts  Direct Anthropic (Claude Sonnet)
 │   ├── openclaw.ts         OpenClaw provider (via proxy)
 │   ├── audio.ts            Mic capture, PCM buffering
 │   ├── whisper.ts          Client-side Whisper transcription
 │   ├── agents.ts           Agent definitions
 │   ├── presets.ts          Quick preset prompts
-│   ├── g2-lib/             G2 SDK wrapper (constants + helpers)
-│   └── settings/           React settings UI
-└── server/                 Zero-config proxy (for Anthropic/OpenClaw)
+│   └── g2-lib/             G2 SDK wrapper (constants + helpers)
+└── server/                 Proxy server (only needed for OpenClaw)
     └── src/
         ├── index.ts        Server entry
-        └── server.ts       Static files + generic reverse proxy
+        └── server.ts       Static files + reverse proxy
 ```
 
 ## How It Works
@@ -133,14 +128,14 @@ G2 Glasses ←—BLE—→ iPhone (Even App WebView) ←—HTTPS—→ AI APIs
 
 All settings are persisted on the phone via the SDK's `bridge.setLocalStorage` (survives WebView reloads).
 
-| Setting | Where | Notes |
-|---|---|---|
-| AI Provider | Phone UI dropdown | OpenAI, Anthropic, or OpenClaw |
-| OpenAI API Key | Phone UI | Used for chat (GPT-4o) and voice (Whisper) |
-| Anthropic API Key | Phone UI | Used for Claude Sonnet chat |
-| OpenClaw URL | Phone UI | Your OpenClaw server URL |
-| OpenClaw Token | Phone UI | Auth token for OpenClaw |
-| Voice Key | Phone UI | Optional separate OpenAI key for Whisper (non-OpenAI providers) |
+| Setting | Notes |
+|---|---|
+| AI Provider | OpenAI, Anthropic, or OpenClaw |
+| OpenAI API Key | Used for chat (GPT-4o) and voice (Whisper) |
+| Anthropic API Key | Used for Claude Sonnet chat |
+| OpenClaw URL | Your OpenClaw server URL |
+| OpenClaw Token | Auth token for OpenClaw |
+| Voice Key | Optional separate OpenAI key for Whisper (non-OpenAI providers) |
 
 ## Commands
 
